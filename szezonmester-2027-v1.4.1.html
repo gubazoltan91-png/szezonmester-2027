@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SzezonMester 2027 — v1.4.1</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #f4f7f2;
+      --card: #ffffff;
+      --text: #1b261c;
+      --muted: #5c6b5d;
+      --primary: #2e6f40;
+      --primary-dark: #21522e;
+      --border: #d7e0d5;
+      --accent-bg: #eef5ef;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--muted);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .row { grid-template-columns: 1fr; }
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary {
+      background: var(--accent-bg);
+      color: var(--primary-dark);
+      border: 1px solid var(--border);
+    }
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--accent-bg);
+      font-size: 0.88rem;
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .entry {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      background: #fcfdfb;
+    }
+    .entry-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SzezonMester 2027 (v1.4.1)</h1>
+    <p>Helyi mentés (localStorage) + Google Drive mentés</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>☁️ Mentés és Google Drive beállítás</h2>
+      <label for="clientIdInput">Google OAuth Client ID (.apps.googleusercontent.com)</label>
+      <input id="clientIdInput" type="text" placeholder="pl. 1234567890-abc.apps.googleusercontent.com" />
+
+      <label for="inboxFolderInput">Google Drive Inbox / Beérkezők mappa ID (opcionális)</label>
+      <input id="inboxFolderInput" type="text" placeholder="Drive mappa azonosító" />
+
+      <div class="btn-group">
+        <button type="button" onclick="saveSettings()">Beállítások mentése</button>
+        <button type="button" class="secondary" onclick="connectGoogleDrive()">🔑 Google fiók összekötése</button>
+        <button type="button" class="secondary" onclick="uploadToGoogleDrive()">☁️ Mentés Drive-ra</button>
+        <button type="button" class="secondary" onclick="exportJson()">JSON exportálása</button>
+      </div>
+      <div id="statusBox" class="status">Állapot: Helyi mód aktív (localStorage).</div>
+    </section>
+
+    <section class="card">
+      <h2>🌾 Új bejegyzés rögzítése</h2>
+      <form id="entryForm" onsubmit="addEntry(event)">
+        <div class="row">
+          <div>
+            <label for="workerInput">Dolgozó / Beküldő neve</label>
+            <input id="workerInput" type="text" required placeholder="pl. Kovács Béla" />
+          </div>
+          <div>
+            <label for="parcelInput">Parcella / Tábla / Feladat</label>
+            <input id="parcelInput" type="text" required placeholder="pl. Északi tábla - metszés" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="dateInput">Dátum</label>
+            <input id="dateInput" type="date" required />
+          </div>
+          <div>
+            <label for="amountInput">Mennyiség / Óra / Egység</label>
+            <input id="amountInput" type="text" placeholder="pl. 6,5 óra vagy 120 ládás" />
+          </div>
+        </div>
+        <label for="noteInput">Megjegyzés</label>
+        <textarea id="noteInput" rows="2" placeholder="Részletek, észrevételek..."></textarea>
+        <button type="submit">Mentés a listába</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>📋 Rögzített tételek (<span id="entryCount">0</span>)</h2>
+      <div id="entriesList"></div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "szezonmester_2027_v1_4_0_entries";
+    const SETTINGS_KEY = "szezonmester_2027_v1_4_0_settings";
+    let accessToken = null;
+    let tokenClient = null;
+
+    function setStatus(msg) {
+      document.getElementById("statusBox").textContent = msg;
+    }
+
+    function loadSettings() {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (s.clientId) document.getElementById("clientIdInput").value = s.clientId;
+        if (s.inboxFolderId) document.getElementById("inboxFolderInput").value = s.inboxFolderId;
+      } catch (e) {}
+    }
+
+    function saveSettings() {
+      const settings = {
+        clientId: document.getElementById("clientIdInput").value.trim(),
+        inboxFolderId: document.getElementById("inboxFolderInput").value.trim()
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      tokenClient = null;
+      setStatus("Beállítások elmentve a böngésző helyi tárhelyébe (localStorage).");
+    }
+
+    function getEntries() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      try {
+        return JSON.parse(raw);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      renderEntries();
+    }
+
+    function addEntry(event) {
+      event.preventDefault();
+      const entries = getEntries();
+      entries.unshift({
+        id: "sm_" + Date.now(),
+        worker: document.getElementById("workerInput").value.trim(),
+        parcel: document.getElementById("parcelInput").value.trim(),
+        date: document.getElementById("dateInput").value,
+        amount: document.getElementById("amountInput").value.trim(),
+        note: document.getElementById("noteInput").value.trim(),
+        createdAt: new Date().toISOString()
+      });
+      saveEntries(entries);
+      event.target.reset();
+      document.getElementById("dateInput").valueAsDate = new Date();
+      setStatus("Új bejegyzés mentve helyben.");
+    }
+
+    function deleteEntry(id) {
+      const filtered = getEntries().filter(item => item.id !== id);
+      saveEntries(filtered);
+      setStatus("Bejegyzés törölve.");
+    }
+
+    function renderEntries() {
+      const entries = getEntries();
+      document.getElementById("entryCount").textContent = entries.length;
+      const container = document.getElementById("entriesList");
+      if (!entries.length) {
+        container.innerHTML = '<p class="muted">Még nincs rögzített tétel.</p>';
+        return;
+      }
+      container.innerHTML = entries.map(item => `
+        <div class="entry">
+          <div class="entry-top">
+            <span>${escapeHtml(item.parcel)}</span>
+            <span>${escapeHtml(item.date || "")}</span>
+          </div>
+          <div class="muted">Dolgozó: ${escapeHtml(item.worker)}${item.amount ? " • " + escapeHtml(item.amount) : ""}</div>
+          ${item.note ? `<div style="margin-top:6px;">${escapeHtml(item.note)}</div>` : ""}
+          <div style="margin-top:8px;">
+            <button type="button" class="secondary" onclick="deleteEntry('${item.id}')">Törlés</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function buildBackupPayload() {
+      return {
+        app: "SzezonMester 2027",
+        version: "1.4.1",
+        exportedAt: new Date().toISOString(),
+        entries: getEntries()
+      };
+    }
+
+    function exportJson() {
+      const data = buildBackupPayload();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "szezonmester-2027-mentes.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("JSON biztonsági mentés letöltve.");
+    }
+
+    function connectGoogleDrive(afterConnectCallback) {
+      const clientId = document.getElementById("clientIdInput").value.trim();
+      if (!clientId) {
+        setStatus("Előbb add meg a Google OAuth Client ID-t, és mentsd el a beállításokat.");
+        return;
+      }
+      if (window.location.protocol === "file:") {
+        setStatus("Figyelem: a fájl file:// címen fut. A Google OAuth https:// vagy http://localhost címen működik.");
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        setStatus("Google bejelentkezési modul betöltése...");
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => requestToken(clientId, afterConnectCallback);
+        script.onerror = () => setStatus("Nem sikerült betölteni a Google bejelentkezési modult (GIS).");
+        document.head.appendChild(script);
+      } else {
+        requestToken(clientId, afterConnectCallback);
+      }
+    }
+
+    function requestToken(clientId, afterConnectCallback) {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "https://www.googleapis.com/auth/drive.file",
+        callback: (resp) => {
+          if (resp && resp.access_token) {
+            accessToken = resp.access_token;
+            setStatus("Google Drive kapcsolat sikeresen létrehozva.");
+            if (typeof afterConnectCallback === "function") {
+              afterConnectCallback();
+            }
+          } else {
+            setStatus("A Google bejelentkezés nem fejeződött be" + (resp && resp.error ? ": " + resp.error : "."));
+          }
+        },
+        error_callback: (err) => {
+          setStatus("Google OAuth hiba: " + (err && err.message ? err.message : "nem sikerült megnyitni a bejelentkezést."));
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: "consent" });
+    }
+
+    async function uploadToGoogleDrive() {
+      if (!accessToken) {
+        connectGoogleDrive(() => uploadToGoogleDrive());
+        return;
+      }
+      const folderId = document.getElementById("inboxFolderInput").value.trim();
+      const fileName = "szezonmester-2027-" + new Date().toISOString().slice(0, 10) + ".json";
+      const metadata = { name: fileName, mimeType: "application/json" };
+      if (folderId) {
+        metadata.parents = [folderId];
+      }
+
+      const boundary = "szezonmester_boundary_" + Date.now();
+      const body =
+        `--${boundary}
+` +
+        `Content-Type: application/json; charset=UTF-8
+
+` +
+        `${JSON.stringify(metadata)}
+` +
+        `--${boundary}
+` +
+        `Content-Type: application/json
+
+` +
+        `${JSON.stringify(buildBackupPayload(), null, 2)}
+` +
+        `--${boundary}--`;
+
+      setStatus("Feltöltés a Google Drive-ra...");
+      try {
+        const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + accessToken,
+            "Content-Type": `multipart/related; boundary=${boundary}`
+          },
+          body
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          setStatus("Drive feltöltési hiba (" + res.status + "): " + errText);
+          return;
+        }
+        const uploaded = await res.json();
+        setStatus("Sikeresen feltöltve a Google Drive-ra: " + (uploaded.name || fileName));
+      } catch (e) {
+        setStatus("Hálózati hiba a Drive feltöltés során: " + e.message);
+      }
+    }
+
+    document.getElementById("dateInput").valueAsDate = new Date();
+    loadSettings();
+    renderEntries();
+  </script>
+</body>
+</html>
